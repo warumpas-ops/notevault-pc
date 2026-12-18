@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>NoteVault</title>
+  <link rel="icon" type="image/png" href="/icon.png">
+  <style>
+    @font-face {
+      font-family: "Space Grotesk";
+      src: url("/SpaceGrotesk-Regular.ttf") format("truetype");
+      font-weight: normal;
+      font-style: normal;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Space Grotesk", monospace; }
+    :root {
+      --bg: #0F0F10;
+      --card-bg: #171719;
+      --header-bg: #141416;
+      --border: #252528;
+      --text: #F2F2F2;
+      --text-muted: #808086;
+      --accent: #FFFFFF;
+      --btn-bg: #1F1F23;
+      --btn-border: #323237;
+      --input-bg: #1C1C1F;
+      --tag-bg: #1F1F23;
+      --tag-border: #323237;
+      --modal-bg: #141416;
+      --checkbox-border: #55555C;
+      --checkbox-done-bg: #F2F2F2;
+      --checkbox-done-fg: #0F0F10;
+      --submit-bg: #F2F2F2;
+      --submit-fg: #0F0F10;
+      --danger: #f87171;
+    }
+    body.light-theme {
+      --bg: #FFFFFF;
+      --card-bg: #F7F7F8;
+      --header-bg: #FFFFFF;
+      --border: #E4E4E8;
+      --text: #141416;
+      --text-muted: #787880;
+      --accent: #141416;
+      --btn-bg: #EBEBF0;
+      --btn-border: #D4D4D8;
+      --input-bg: #F2F2F5;
+      --tag-bg: #F2F2F5;
+      --tag-border: #D4D4D8;
+      --modal-bg: #FFFFFF;
+      --checkbox-border: #9CA3AF;
+      --checkbox-done-bg: #141416;
+      --checkbox-done-fg: #FFFFFF;
+      --submit-bg: #141416;
+      --submit-fg: #FFFFFF;
+      --danger: #dc2626;
+    }
+
+    html, body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: "Space Grotesk", monospace;
+      height: 100vh;
+      width: 100vw;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .app-frame {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      position: relative;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* Header Bar */
+    .header-bar {
+      height: 48px;
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      flex-shrink: 0;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .header-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--text);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-bracket {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 8px;
+      transition: color 0.15s;
+    }
+    .btn-bracket:hover {
+      color: var(--text);
+    }
+    .btn-bracket.primary {
+      color: var(--text);
+    }
+    .btn-bracket.danger:hover {
+      color: var(--danger);
+    }
+
+    /* Sun / Moon Theme Toggle Button */
+    .theme-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      background: var(--btn-bg);
+      border: 1px solid var(--btn-border);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .theme-toggle-btn:hover {
+      border-color: var(--text-muted);
+    }
+    .theme-toggle-btn:active {
+      transform: scale(0.94);
+    }
+    .theme-toggle-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Sub-header Path info */
+    .path-bar {
+      padding: 6px 16px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Search Box */
+    .search-box {
+      padding: 10px 16px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .search-input {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+    }
+
+    /* Notes List */
+    .notes-list {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--bg);
+    }
+    .note-row {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .note-row:hover {
+      background: var(--card-bg);
+    }
+    .note-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+    .note-row-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 80%;
+      color: var(--text);
+    }
+    .note-type-tag {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: monospace;
+    }
+    .note-row-preview {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 5px;
+    }
+    .note-row-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: monospace;
+      gap: 8px;
+    }
+    .note-row-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .category-badge {
+      background: var(--tag-bg);
+      border: 1px solid var(--tag-border);
+      color: var(--text-muted);
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+    }
+
+    /* Bottom Bar */
+    .bottom-bar {
+      height: 48px;
+      background: var(--header-bg);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+    .bottom-btn {
+      background: var(--btn-bg);
+      border: 1px solid var(--btn-border);
+      color: var(--text);
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .bottom-btn:hover {
+      border-color: var(--text-muted);
+    }
+
+    /* TASK / CHECKLIST SCREEN */
+    .task-list-view {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--bg);
+    }
+    .task-item-row {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    .task-item-row:hover {
+      background: var(--card-bg);
+    }
+    .task-checkbox {
+      width: 18px;
+      height: 18px;
+      border: 1.5px solid var(--checkbox-border);
+      border-radius: 3px;
+      margin-right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: bold;
+      color: var(--checkbox-done-fg);
+      flex-shrink: 0;
+    }
+    .task-item-row.done .task-checkbox {
+      background: var(--checkbox-done-bg);
+      border-color: var(--checkbox-done-bg);
+    }
+    .task-text-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+    .task-text {
+      font-size: 13.5px;
+      color: var(--text);
+      outline: none;
+    }
+    .task-details {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .task-item-row.done .task-text {
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
+    .task-del-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-family: monospace;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    .task-del-btn:hover {
+      color: var(--danger);
+    }
+
+    /* Inline Add Row */
+    .inline-add-row {
+      display: flex;
+      align-items: center;
+      padding: 8px 16px;
+      background: var(--header-bg);
+      border-top: 1px solid var(--border);
+      gap: 8px;
+    }
+    .inline-add-input {
+      flex: 1;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+    }
+    .btn-submit {
+      background: var(--submit-bg);
+      color: var(--submit-fg);
+      border: none;
+      padding: 8px 14px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Text Note Editor (Option C — Scroll-Away Permanent Header) */
+    .note-scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+    .locked-header {
+      padding: 13px 16px 11px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.12s;
+    }
+    .locked-header:hover {
+      background: var(--card-bg);
+    }
+    .locked-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .locked-category {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+    .editable-header {
+      display: none;
+      flex-direction: column;
+      flex-shrink: 0;
+      background: var(--bg);
+    }
+    .editable-header.active {
+      display: flex;
+    }
+    .note-title-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      padding: 13px 16px;
+      outline: none;
+      font-family: inherit;
+    }
+    .note-category-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 9px 16px;
+      outline: none;
+      font-family: inherit;
+    }
+    .note-text-area {
+      flex: 1;
+      min-height: 460px;
+      background: var(--bg);
+      border: none;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 14px 16px 32px;
+      resize: none;
+      outline: none;
+      font-family: inherit;
+      overflow: hidden;
+      user-select: text;
+    }
+
+    /* Dialogs / Modals */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.72);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal {
+      background: var(--modal-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 90%;
+      max-width: 440px;
+      padding: 20px;
+      color: var(--text);
+    }
+    .modal-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      font-family: monospace;
+    }
+    .modal-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-family: monospace;
+    }
+    .modal-input {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 13px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .modal-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .modal-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .sync-url-box {
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      font-family: monospace;
+      font-size: 14px;
+      color: var(--text);
+      border-radius: 4px;
+      margin-bottom: 14px;
+      user-select: text;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-frame">
+
+    <!-- SCREEN 1: MAIN NOTE LIST (Matches BB10 MainActivity) -->
+    <div class="screen active" id="screenMain">
+      <div class="header-bar">
+        <div class="header-title" id="appTitle">NoteVault [notes]</div>
+        <div class="header-actions">
+          <button class="btn-bracket" onclick="fetchNotes()" title="Reload notes from disk">[refresh]</button>
+          <button class="btn-bracket" onclick="openSyncModal()">[sync]</button>
+          <button class="theme-toggle-btn" onclick="toggleTheme()" id="btnTheme" title="Toggle light / dark theme" aria-label="Toggle theme"></button>
+        </div>
+      </div>
+
+      <div class="path-bar" id="pathBar">
+        <span id="pathText">path: C:\Users\Growth\NoteVault</span>
+        <span id="syncIpHint" style="opacity:0.8;"></span>
+      </div>
+
+      <div class="search-box">
+        <input type="text" class="search-input" id="searchBar" placeholder="search notes or #tags..." oninput="renderNotes()" />
+      </div>
+
+      <div class="notes-list" id="notesContainer">
+        <!-- Notes injected here -->
+      </div>
+
+      <div class="bottom-bar">
+        <button class="bottom-btn" onclick="openNoteEditor(null, 'TEXT')">[+ text]</button>
+        <button class="bottom-btn" onclick="openTaskEditor(null)">[+ tasks]</button>
+        <button class="bottom-btn" onclick="openSyncModal()">[wi-fi sync]</button>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: TASK EDITOR / CLEAN CHECKLIST (Matches BB10 TaskEditorActivity) -->
+    <div class="screen" id="screenTask">
+      <div class="header-bar">
+        <button class="btn-bracket" onclick="exitTaskEditor()">[&lt; back]</button>
+        <div style="display:flex; align-items:center; gap:6px; max-width:60%; cursor:pointer;" onclick="openEditTaskMetaModal()">
+          <span class="header-title" id="taskHeaderTitle" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Untitled List</span>
+          <span class="category-badge" id="taskHeaderCategory" style="display:none;">#cat</span>
+          <span class="category-badge" id="taskHeaderDue" style="display:none;">due</span>
+        </div>
+        <div class="header-actions">
+          <button class="btn-bracket" onclick="openEditTaskMetaModal()">[edit]</button>
+          <button class="btn-bracket danger" onclick="deleteCurrentNote()">[del]</button>
+        </div>
+      </div>
+
+      <div class="task-list-view" id="taskItemsContainer">
+        <!-- Tasks rendered here -->
+      </div>
+
+      <div class="inline-add-row" id="taskAddRow" style="display:none;">
+        <input type="text" class="inline-add-input" id="newTaskInput" placeholder="type task & press Enter..." onkeydown="handleTaskKey(event)" />
+        <button class="btn-submit" onclick="submitNewTask()">Add</button>
+        <button class="btn-bracket" onclick="toggleTaskAddRow(false)">[x]</button>
+      </div>
+
+      <div class="bottom-bar" style="justify-content:space-between;">
+        <button class="btn-bracket primary" onclick="toggleTaskAddRow(true)">[+ add item] (key 'A')</button>
+        <div style="font-size:12px; color:var(--text-muted); font-family:monospace;" id="taskStatsLabel">0 / 0 done</div>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: TEXT NOTE EDITOR (Option C — Scroll-Away Permanent Header) -->
+    <div class="screen" id="screenNote">
+      <div class="header-bar">
+        <button class="btn-bracket" onclick="exitNoteEditor()">[&lt; back]</button>
+        <div class="header-title" id="noteEditorHeader">[note]</div>
+        <div class="header-actions">
+          <button class="btn-bracket danger" onclick="deleteCurrentNote()">[del]</button>
+          <button class="btn-bracket primary" onclick="saveAndExitNote()">[save]</button>
+        </div>
+      </div>
+
+      <div class="note-scroll-body" id="noteScrollBody">
+        <!-- Locked Permanent Header (shown for existing notes, double-click to edit) -->
+        <div class="locked-header" id="lockedHeader" ondblclick="unlockNoteHeader(true)" title="Double-click to edit title &amp; category">
+          <div class="locked-title" id="lockedTitle">Untitled</div>
+          <div class="locked-category" id="lockedCategory" style="display:none;"></div>
+        </div>
+
+        <!-- Editable Header (shown for new notes or when unlocked via double-click) -->
+        <div class="editable-header" id="editableHeader">
+          <input type="text" class="note-title-input" id="noteTitleInput" placeholder="title" oninput="scheduleSaveNote()" />
+          <input type="text" class="note-category-input" id="noteCategoryInput" placeholder="category (optional)" oninput="scheduleSaveNote()" />
+        </div>
+
+        <textarea class="note-text-area" id="noteContentArea" placeholder="write here..." oninput="onNoteContentInput()" onfocus="relockIfExisting()"></textarea>
+      </div>
+    </div>
+
+    <!-- MODAL: SYNC WITH BLACKBERRY -->
+    <div class="modal-overlay" id="syncModal">
+      <div class="modal">
+        <div class="modal-title">[wi-fi sync with blackberry]</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:12px; line-height:1.5;">
+          Enter this address on your BlackBerry NoteVault <strong>[sync]</strong> screen:
+        </div>
+        <div class="sync-url-box" id="modalSyncUrl">
+          http://192.168.1.5:5050
+        </div>
+        <div style="font-size:11px; color:var(--text-muted); margin-bottom:12px; line-height:1.5;">
+          Keep NoteVault PC open on the same Wi-Fi, then tap <strong>[sync]</strong> on your BlackBerry. Anything written on PC appears on your BlackBerry immediately after syncing.
+        </div>
+        <div class="modal-buttons">
+          <button class="bottom-btn" onclick="fetchNotes(); closeSyncModal();">[refresh &amp; close]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: EDIT TASK LIST DETAILS -->
+    <div class="modal-overlay" id="editMetaModal">
+      <div class="modal">
+        <div class="modal-title">[edit list details]</div>
+        <div class="modal-label">title</div>
+        <input type="text" class="modal-input" id="metaTitleInput" placeholder="title (e.g. Groceries)" />
+        <div class="modal-label">category</div>
+        <input type="text" class="modal-input" id="metaCategoryInput" placeholder="category (e.g. home)" />
+        <div class="modal-label">due date &amp; reminder time (syncs with BlackBerry)</div>
+        <div class="modal-row">
+          <input type="date" class="modal-input" id="metaDueDateInput" style="flex:1;" />
+          <input type="time" class="modal-input" id="metaNotifyTimeInput" style="width:120px;" />
+          <button class="btn-bracket" onclick="clearTaskSchedule()" style="margin-bottom:10px;">[clear]</button>
+        </div>
+        <div class="modal-buttons">
+          <button class="btn-bracket" onclick="closeEditTaskMetaModal()">[cancel]</button>
+          <button class="bottom-btn" onclick="saveTaskMeta()">[save]</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const SUN_SVG = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const MOON_SVG = '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+    let notes = [];
+    let currentNote = null;
+    let originalNoteContent = '';
+    let isExistingNote = false;
+    let isHeaderLocked = false;
+    let saveTimeout = null;
+    let isDark = true;
+
+    async function init() {
+      const savedTheme = localStorage.getItem('nv_theme');
+      isDark = savedTheme !== 'light';
+      applyTheme();
+      await fetchNotes();
+      fetchConfig();
+      setupKeybindings();
+    }
+
+    function applyTheme() {
+      const btn = document.getElementById('btnTheme');
+      if (isDark) {
+        document.body.classList.remove('light-theme');
+        btn.innerHTML = SUN_SVG;
+        btn.title = 'Switch to white theme';
+      } else {
+        document.body.classList.add('light-theme');
+        btn.innerHTML = MOON_SVG;
+        btn.title = 'Switch to dark theme';
+      }
+    }
+
+    function toggleTheme() {
+      isDark = !isDark;
+      localStorage.setItem('nv_theme', isDark ? 'dark' : 'light');
+      applyTheme();
+    }
+
+    async function fetchConfig() {
+      try {
+        const res = await fetch('/api/config');
+        const data = await res.json();
+        if (data.syncUrl) {
+          document.getElementById('modalSyncUrl').innerText = data.syncUrl;
+          document.getElementById('syncIpHint').innerText = 'sync: ' + data.syncUrl.replace('http://', '');
+        }
+        if (data.notesDir) {
+          document.getElementById('pathText').innerText = 'path: ' + data.notesDir;
+        }
+      } catch (e) {}
+    }
+
+    async function fetchNotes() {
+      try {
+        const res = await fetch('/api/notes');
+        notes = await res.json();
+        renderNotes();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderNotes() {
+      const container = document.getElementById('notesContainer');
+      const q = document.getElementById('searchBar').value.toLowerCase().trim();
+      container.innerHTML = '';
+
+      const filtered = notes.filter(n => {
+        if (!q) return true;
+        const t = (n.title || '').toLowerCase();
+        const c = (n.content || '').toLowerCase();
+        const cat = (n.category || '').toLowerCase();
+        const tasks = (n.tasks || []).map(x => (x.text || '').toLowerCase()).join(' ');
+        return t.includes(q) || c.includes(q) || cat.includes(q) || tasks.includes(q);
+      });
+
+      document.getElementById('appTitle').innerText = `NoteVault [${filtered.length}]`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div style="padding:40px; text-align:center; color:var(--text-muted); font-size:13px;">[no notes found]</div>';
+        return;
+      }
+
+      filtered.forEach(note => {
+        const row = document.createElement('div');
+        row.className = 'note-row';
+        row.onclick = () => {
+          if (note.type === 'TASK') openTaskEditor(note);
+          else openNoteEditor(note, note.type);
+        };
+
+        let typeLabel = '[text]';
+        let preview = '';
+        if (note.type === 'TASK') {
+          typeLabel = '[tasks]';
+          const total = (note.tasks || []).length;
+          const done = (note.tasks || []).filter(t => t.done).length;
+          preview = `${done}/${total} completed`;
+        } else if (note.type === 'AUDIO') {
+          typeLabel = '[audio]';
+          preview = 'voice recording';
+        } else {
+          preview = (note.content || '').replace(/\n/g, ' ').substring(0, 55) || 'empty note';
+        }
+
+        const dateStr = new Date(note.createdAt || note.updatedAt || Date.now()).toLocaleDateString();
+        const dueBadge = (note.type === 'TASK' && note.dueDate)
+          ? `<span class="category-badge">${escapeHtml(note.dueDate)}${note.notifyMode && note.notifyMode !== 'off' ? ' ' + escapeHtml(note.notifyMode) : ''}</span>`
+          : '';
+        const catBadge = note.category
+          ? `<span class="category-badge">#${escapeHtml(note.category)}</span>`
+          : '';
+
+        row.innerHTML = `
+          <div class="note-row-top">
+            <div class="note-row-title">${escapeHtml(note.title || 'Untitled')}</div>
+            <div class="note-type-tag">${typeLabel}</div>
+          </div>
+          <div class="note-row-preview">${escapeHtml(preview)}</div>
+          <div class="note-row-bottom">
+            <span>${dateStr}</span>
+            <div class="note-row-badges">${dueBadge}${catBadge}</div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    /* SCREEN TRANSITIONS */
+    function showScreen(screenId) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(screenId).classList.add('active');
+    }
+
+    /* TASK EDITOR LOGIC */
+    function openTaskEditor(note) {
+      if (!note) {
+        currentNote = {
+          id: 'note_' + Date.now(),
+          title: 'Untitled List',
+          category: '',
+          dueDate: '',
+          notifyMode: 'off',
+          type: 'TASK',
+          tasks: [],
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        notes.unshift(currentNote);
+        toggleTaskAddRow(true);
+      } else {
+        currentNote = note;
+        toggleTaskAddRow(false);
+      }
+      updateTaskMetaDisplay();
+      renderTasks();
+      showScreen('screenTask');
+    }
+
+    function updateTaskMetaDisplay() {
+      document.getElementById('taskHeaderTitle').innerText = currentNote.title || 'Untitled List';
+      const catBadge = document.getElementById('taskHeaderCategory');
+      if (currentNote.category && currentNote.category.trim()) {
+        let cat = currentNote.category.trim();
+        if (!cat.startsWith('#')) cat = '#' + cat;
+        catBadge.innerText = cat;
+        catBadge.style.display = 'inline-block';
+      } else {
+        catBadge.style.display = 'none';
+      }
+
+      const dueBadge = document.getElementById('taskHeaderDue');
+      if (currentNote.dueDate && currentNote.dueDate.trim()) {
+        let txt = currentNote.dueDate.trim();
+        if (currentNote.notifyMode && currentNote.notifyMode !== 'off') {
+          txt += ' ' + currentNote.notifyMode;
+        }
+        dueBadge.innerText = txt;
+        dueBadge.style.display = 'inline-block';
+      } else {
+        dueBadge.style.display = 'none';
+      }
+    }
+
+    function renderTasks() {
+      const container = document.getElementById('taskItemsContainer');
+      container.innerHTML = '';
+      const tasks = currentNote.tasks || [];
+      let doneCount = 0;
+
+      tasks.forEach((item, index) => {
+        if (item.done) doneCount++;
+        const row = document.createElement('div');
+        row.className = `task-item-row ${item.done ? 'done' : ''}`;
+        row.onclick = (e) => {
+          if (e.target.classList.contains('task-del-btn')) return;
+          item.done = !item.done;
+          renderTasks();
+          saveCurrentNote();
+        };
+
+        row.innerHTML = `
+          <div class="task-checkbox">${item.done ? '✓' : ''}</div>
+          <div class="task-text-wrap">
+            <div class="task-text">${escapeHtml(item.text)}</div>
+            ${item.details ? `<div class="task-details">${escapeHtml(item.details)}</div>` : ''}
+          </div>
+          <button class="task-del-btn" onclick="deleteTaskItem(${index})">[x]</button>
+        `;
+        container.appendChild(row);
+      });
+
+      document.getElementById('taskStatsLabel').innerText = `${doneCount} / ${tasks.length} done`;
+    }
+
+    function toggleTaskAddRow(show) {
+      const row = document.getElementById('taskAddRow');
+      if (show) {
+        row.style.display = 'flex';
+        document.getElementById('newTaskInput').focus();
+      } else {
+        row.style.display = 'none';
+      }
+    }
+
+    function handleTaskKey(e) {
+      if (e.key === 'Enter') submitNewTask();
+      if (e.key === 'Escape') toggleTaskAddRow(false);
+    }
+
+    function submitNewTask() {
+      const input = document.getElementById('newTaskInput');
+      const val = input.value.trim();
+      if (!val) return;
+      if (!currentNote.tasks) currentNote.tasks = [];
+      currentNote.tasks.push({ text: val, done: false });
+      input.value = '';
+      renderTasks();
+      saveCurrentNote();
+    }
+
+    function deleteTaskItem(idx) {
+      if (!currentNote.tasks) return;
+      currentNote.tasks.splice(idx, 1);
+      renderTasks();
+      saveCurrentNote();
+    }
+
+    function openEditTaskMetaModal() {
+      document.getElementById('metaTitleInput').value = currentNote.title || '';
+      document.getElementById('metaCategoryInput').value = currentNote.category || '';
+      document.getElementById('metaDueDateInput').value = currentNote.dueDate || '';
+      document.getElementById('metaNotifyTimeInput').value =
+        (currentNote.notifyMode && currentNote.notifyMode !== 'off') ? currentNote.notifyMode : '';
+      document.getElementById('editMetaModal').style.display = 'flex';
+      document.getElementById('metaTitleInput').focus();
+    }
+    function closeEditTaskMetaModal() {
+      document.getElementById('editMetaModal').style.display = 'none';
+    }
+    function clearTaskSchedule() {
+      document.getElementById('metaDueDateInput').value = '';
+      document.getElementById('metaNotifyTimeInput').value = '';
+    }
+    function saveTaskMeta() {
+      currentNote.title = document.getElementById('metaTitleInput').value.trim() || 'Untitled List';
+      currentNote.category = document.getElementById('metaCategoryInput').value.trim();
+      currentNote.dueDate = document.getElementById('metaDueDateInput').value.trim();
+      const timeVal = document.getElementById('metaNotifyTimeInput').value.trim();
+      currentNote.notifyMode = (currentNote.dueDate && timeVal) ? timeVal : (currentNote.dueDate ? '09:00' : 'off');
+      updateTaskMetaDisplay();
+      closeEditTaskMetaModal();
+      saveCurrentNote();
+    }
+
+    function exitTaskEditor() {
+      saveCurrentNote();
+      showScreen('screenMain');
+      renderNotes();
+    }
+
+    /* TEXT NOTE EDITOR LOGIC (Option C + BlackBerry Timestamps) */
+    function openNoteEditor(note, type) {
+      isExistingNote = !!note;
+      if (!note) {
+        currentNote = {
+          id: 'note_' + Date.now(),
+          title: '',
+          category: '',
+          content: '',
+          type: type || 'TEXT',
+          tasks: [],
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        notes.unshift(currentNote);
+      } else {
+        currentNote = note;
+      }
+
+      originalNoteContent = currentNote.content || '';
+      document.getElementById('noteTitleInput').value = currentNote.title || '';
+      document.getElementById('noteCategoryInput').value = currentNote.category || '';
+      document.getElementById('noteContentArea').value = currentNote.content || '';
+
+      if (isExistingNote) {
+        lockNoteHeader();
+      } else {
+        unlockNoteHeader(false);
+      }
+
+      showScreen('screenNote');
+      requestAnimationFrame(() => {
+        autoSizeTextarea();
+        document.getElementById('noteScrollBody').scrollTop = 0;
+        if (!isExistingNote) {
+          document.getElementById('noteTitleInput').focus();
+        }
+      });
+    }
+
+    function lockNoteHeader() {
+      const t = document.getElementById('noteTitleInput').value.trim();
+      const c = document.getElementById('noteCategoryInput').value.trim();
+      document.getElementById('lockedTitle').innerText = t || 'untitled';
+      const catEl = document.getElementById('lockedCategory');
+      if (c) {
+        catEl.innerText = '#' + c.replace(/^#/, '');
+        catEl.style.display = 'block';
+      } else {
+        catEl.style.display = 'none';
+      }
+      document.getElementById('editableHeader').classList.remove('active');
+      document.getElementById('lockedHeader').style.display = 'block';
+      isHeaderLocked = true;
+    }
+
+    function unlockNoteHeader(focusTitle) {
+      document.getElementById('lockedHeader').style.display = 'none';
+      document.getElementById('editableHeader').classList.add('active');
+      isHeaderLocked = false;
+      if (focusTitle) {
+        const titleIn = document.getElementById('noteTitleInput');
+        titleIn.focus();
+        titleIn.setSelectionRange(titleIn.value.length, titleIn.value.length);
+      }
+    }
+
+    function relockIfExisting() {
+      if (isExistingNote && !isHeaderLocked) {
+        lockNoteHeader();
+      }
+    }
+
+    function autoSizeTextarea() {
+      const ta = document.getElementById('noteContentArea');
+      ta.style.height = 'auto';
+      ta.style.height = Math.max(460, ta.scrollHeight + 24) + 'px';
+    }
+
+    function onNoteContentInput() {
+      autoSizeTextarea();
+      scheduleSaveNote();
+    }
+
+    function applyTimestamps(original, current) {
+      const origTrim = (original || '').trim();
+      const currTrim = (current || '').trim();
+      if (!currTrim || currTrim === origTrim) return current;
+
+      const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+      const now = new Date();
+      const todayHeader = `[ ${now.getDate()} ${months[now.getMonth()]} ]`;
+      const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      if (!origTrim) {
+        if (!currTrim.startsWith('[')) {
+          return `${todayHeader}\n${currentTime}\n${currTrim}`;
+        }
+        return current;
+      }
+
+      if (current.startsWith(original)) {
+        const cleanAdded = current.substring(original.length).trim();
+        if (!cleanAdded) return current;
+        if (original.includes(todayHeader)) {
+          return `${origTrim}\n\n${currentTime}\n${cleanAdded}`;
+        }
+        return `${origTrim}\n\n${todayHeader}\n${currentTime}\n${cleanAdded}`;
+      }
+
+      if (currTrim.length > origTrim.length && currTrim.startsWith(origTrim)) {
+        const added = currTrim.substring(origTrim.length).trim();
+        if (added) {
+          if (origTrim.includes(todayHeader)) {
+            return `${origTrim}\n\n${currentTime}\n${added}`;
+          }
+          return `${origTrim}\n\n${todayHeader}\n${currentTime}\n${added}`;
+        }
+      }
+
+      return current;
+    }
+
+    function scheduleSaveNote() {
+      if (!currentNote) return;
+      currentNote.title = document.getElementById('noteTitleInput').value;
+      currentNote.category = document.getElementById('noteCategoryInput').value;
+      currentNote.content = document.getElementById('noteContentArea').value;
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(() => {
+        if (!currentNote) return;
+        const stamped = applyTimestamps(originalNoteContent, currentNote.content);
+        if (stamped !== currentNote.content) {
+          currentNote.content = stamped;
+          document.getElementById('noteContentArea').value = stamped;
+          autoSizeTextarea();
+        }
+        originalNoteContent = stamped;
+        saveCurrentNote();
+      }, 900);
+    }
+
+    function saveAndExitNote() {
+      clearTimeout(saveTimeout);
+      if (currentNote) {
+        const title = document.getElementById('noteTitleInput').value.trim();
+        const cat = document.getElementById('noteCategoryInput').value.trim();
+        let content = document.getElementById('noteContentArea').value;
+
+        if (!title && !cat && !content.trim()) {
+          notes = notes.filter(n => n.id !== currentNote.id);
+        } else {
+          content = applyTimestamps(originalNoteContent, content);
+          currentNote.title = title;
+          currentNote.category = cat;
+          currentNote.content = content;
+          originalNoteContent = content;
+          saveCurrentNote();
+        }
+      }
+      showScreen('screenMain');
+      renderNotes();
+    }
+
+    function exitNoteEditor() {
+      saveAndExitNote();
+    }
+
+    async function deleteCurrentNote() {
+      if (!currentNote) return;
+      const id = currentNote.id;
+      clearTimeout(saveTimeout);
+      notes = notes.filter(n => n.id !== id);
+      currentNote = null;
+      try {
+        await fetch('/api/note/' + encodeURIComponent(id), { method: 'DELETE' });
+      } catch (e) {}
+      showScreen('screenMain');
+      renderNotes();
+    }
+
+    /* SAVE TO SERVER/DISK */
+    async function saveCurrentNote() {
+      if (!currentNote) return;
+      currentNote.updatedAt = Date.now();
+      try {
+        await fetch('/api/note', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(currentNote)
+        });
+      } catch (e) {}
+    }
+
+    /* SYNC MODAL */
+    function openSyncModal() {
+      fetchConfig();
+      document.getElementById('syncModal').style.display = 'flex';
+    }
+    function closeSyncModal() {
+      document.getElementById('syncModal').style.display = 'none';
+    }
+
+    function setupKeybindings() {
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+          if (e.key === 'Escape') {
+            if (document.getElementById('screenTask').classList.contains('active')) {
+              toggleTaskAddRow(false);
+            }
+          }
+          return;
+        }
+
+        if (document.getElementById('screenTask').classList.contains('active')) {
+          if (e.key === 'a' || e.key === 'A') {
+            e.preventDefault();
+            toggleTaskAddRow(true);
+          }
+          if (e.key === 'e' || e.key === 'E') {
+            e.preventDefault();
+            openEditTaskMetaModal();
+          }
+          if (e.key === 'Escape' || e.key === 'Backspace') {
+            exitTaskEditor();
+          }
+        } else if (document.getElementById('screenMain').classList.contains('active')) {
+          if (e.key === 's' || e.key === 'S') {
+            openSyncModal();
+          }
+          if (e.key === 'n' || e.key === 'N' || e.key === 't' || e.key === 'T') {
+            openNoteEditor(null, 'TEXT');
+          }
+          if (e.key === 'k' || e.key === 'K') {
+            openTaskEditor(null);
+          }
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
