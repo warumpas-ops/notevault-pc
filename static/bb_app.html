@@ -392,15 +392,13 @@
     .note-scroll-body {
       flex: 1;
       overflow-y: auto;
-      display: flex;
-      flex-direction: column;
+      display: block;
       background: var(--bg);
     }
     .locked-header {
       padding: 13px 16px 11px;
       border-bottom: 1px solid var(--border);
       cursor: pointer;
-      flex-shrink: 0;
       transition: background 0.12s;
     }
     .locked-header:hover {
@@ -420,7 +418,6 @@
     .editable-header {
       display: none;
       flex-direction: column;
-      flex-shrink: 0;
       background: var(--bg);
     }
     .editable-header.active {
@@ -448,19 +445,78 @@
       font-family: inherit;
     }
     .note-text-area {
-      flex: 1;
+      display: block;
+      width: 100%;
       min-height: 460px;
       background: var(--bg);
       border: none;
       color: var(--text);
       font-size: 14px;
       line-height: 1.6;
-      padding: 14px 16px 32px;
+      padding: 14px 16px 48px;
       resize: none;
       outline: none;
       font-family: inherit;
       overflow: hidden;
       user-select: text;
+    }
+
+    /* Settings Preset Pills & In-App Alert Banner */
+    .size-preset-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .size-preset-btn {
+      flex: 1;
+      padding: 8px 4px;
+      background: var(--btn-bg);
+      border: 1px solid var(--btn-border);
+      color: var(--text-muted);
+      border-radius: 5px;
+      font-size: 12px;
+      font-family: monospace;
+      cursor: pointer;
+    }
+    .size-preset-btn.active {
+      background: var(--submit-bg);
+      color: var(--submit-fg);
+      border-color: var(--submit-bg);
+      font-weight: 700;
+    }
+    .size-sample-box {
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px 12px;
+      color: var(--text);
+      line-height: 1.5;
+      margin-bottom: 6px;
+    }
+    .due-alert-banner {
+      display: none;
+      position: fixed;
+      bottom: 58px;
+      right: 16px;
+      max-width: 320px;
+      background: var(--modal-bg);
+      border: 1px solid var(--text-muted);
+      border-radius: 6px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+      z-index: 200;
+      cursor: pointer;
+    }
+    .due-alert-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .due-alert-body {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
     }
 
     /* Dialogs / Modals */
@@ -539,6 +595,7 @@
         <div class="header-title" id="appTitle">NoteVault [notes]</div>
         <div class="header-actions">
           <button class="btn-bracket" onclick="fetchNotes()" title="Reload notes from disk">[refresh]</button>
+          <button class="btn-bracket" onclick="openSettingsModal()" title="Note text size settings">[settings]</button>
           <button class="btn-bracket" onclick="openSyncModal()">[sync]</button>
           <button class="theme-toggle-btn" onclick="toggleTheme()" id="btnTheme" title="Toggle light / dark theme" aria-label="Toggle theme"></button>
         </div>
@@ -663,6 +720,32 @@
       </div>
     </div>
 
+    <!-- MODAL: SETTINGS (Note Text Size) -->
+    <div class="modal-overlay" id="settingsModal">
+      <div class="modal">
+        <div class="modal-title">[settings — note text size]</div>
+        <div class="modal-label">choose text size inside notes</div>
+        <div class="size-preset-row">
+          <button class="size-preset-btn" data-size="14" onclick="setNoteTextSize(14)">14px</button>
+          <button class="size-preset-btn" data-size="16" onclick="setNoteTextSize(16)">16px</button>
+          <button class="size-preset-btn" data-size="18" onclick="setNoteTextSize(18)">18px</button>
+          <button class="size-preset-btn" data-size="20" onclick="setNoteTextSize(20)">20px</button>
+        </div>
+        <div class="size-sample-box" id="sizeSampleBox">
+          Sample note text inside the editor.
+        </div>
+        <div class="modal-buttons">
+          <button class="bottom-btn" onclick="closeSettingsModal()">[done]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- IN-APP DUE ALERT TOAST -->
+    <div class="due-alert-banner" id="dueAlertBanner" onclick="openAlertTask()">
+      <div class="due-alert-title" id="dueAlertTitle">Task Reminder</div>
+      <div class="due-alert-body" id="dueAlertBody"></div>
+    </div>
+
   </div>
 
   <script>
@@ -676,14 +759,77 @@
     let isHeaderLocked = false;
     let saveTimeout = null;
     let isDark = true;
+    let noteTextSize = 14;
+    let lastAlertNoteId = null;
+    let alertHideTimer = null;
 
     async function init() {
       const savedTheme = localStorage.getItem('nv_theme');
       isDark = savedTheme !== 'light';
       applyTheme();
+
+      const savedSize = parseInt(localStorage.getItem('nv_note_size') || '14', 10);
+      noteTextSize = [14, 16, 18, 20].includes(savedSize) ? savedSize : 14;
+      applyNoteTextSize();
+
       await fetchNotes();
       fetchConfig();
       setupKeybindings();
+      window.addEventListener('resize', autoSizeTextarea);
+      setInterval(pollAlerts, 15000);
+      pollAlerts();
+    }
+
+    function setNoteTextSize(sz) {
+      noteTextSize = [14, 16, 18, 20].includes(sz) ? sz : 14;
+      localStorage.setItem('nv_note_size', String(noteTextSize));
+      applyNoteTextSize();
+    }
+
+    function applyNoteTextSize() {
+      const ta = document.getElementById('noteContentArea');
+      if (ta) {
+        ta.style.fontSize = noteTextSize + 'px';
+        autoSizeTextarea();
+      }
+      const sample = document.getElementById('sizeSampleBox');
+      if (sample) sample.style.fontSize = noteTextSize + 'px';
+      document.querySelectorAll('.size-preset-btn').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.getAttribute('data-size'), 10) === noteTextSize);
+      });
+    }
+
+    function openSettingsModal() {
+      applyNoteTextSize();
+      document.getElementById('settingsModal').style.display = 'flex';
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').style.display = 'none';
+    }
+
+    async function pollAlerts() {
+      try {
+        const res = await fetch('/api/alerts');
+        const alerts = await res.json();
+        if (alerts && alerts.length > 0) {
+          const a = alerts[alerts.length - 1];
+          lastAlertNoteId = a.noteId || null;
+          document.getElementById('dueAlertTitle').innerText = a.title || 'Task Reminder';
+          document.getElementById('dueAlertBody').innerText = a.message || 'Tap to open task list';
+          const banner = document.getElementById('dueAlertBanner');
+          banner.style.display = 'block';
+          clearTimeout(alertHideTimer);
+          alertHideTimer = setTimeout(() => { banner.style.display = 'none'; }, 12000);
+        }
+      } catch (e) {}
+    }
+
+    function openAlertTask() {
+      document.getElementById('dueAlertBanner').style.display = 'none';
+      if (!lastAlertNoteId) return;
+      const found = notes.find(n => n.id === lastAlertNoteId);
+      if (found) openTaskEditor(found);
     }
 
     function applyTheme() {

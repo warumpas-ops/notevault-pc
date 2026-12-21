@@ -11,6 +11,7 @@ if BASE_DIR not in sys.path:
 import server
 
 def start_server():
+    server.start_reminder_worker()
     httpd = server.HTTPServer(("0.0.0.0", server.PORT), server.NoteVaultHandler)
     httpd.serve_forever()
 

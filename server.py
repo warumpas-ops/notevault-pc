@@ -1,18 +1,32 @@
 import os
 import sys
 import json
+import time
 import socket
+import threading
+import subprocess
 import webbrowser
+from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
+
+try:
+    import winsound
+except Exception:
+    winsound = None
 
 PORT = 5050
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 NOTES_DIR = os.path.join(os.path.expanduser("~"), "NoteVault")
+REMINDER_STATE_FILE = os.path.join(NOTES_DIR, ".pc_reminders_state.json")
 
 os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(NOTES_DIR, exist_ok=True)
+
+_alerts_lock = threading.Lock()
+_pending_alerts = []
+_reminder_worker_started = False
 
 def get_local_ip():
     try:
@@ -58,6 +72,134 @@ def delete_note(note_id):
         return True
     return False
 
+def _load_reminded_slots():
+    try:
+        if os.path.exists(REMINDER_STATE_FILE):
+            with open(REMINDER_STATE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return set(data[-500:])
+    except Exception:
+        pass
+    return set()
+
+def _save_reminded_slots(slots):
+    try:
+        with open(REMINDER_STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(list(slots)[-500:], f)
+    except Exception:
+        pass
+
+def _slots_for_mode(mode):
+    if not mode or mode == "off":
+        return []
+    if mode == "9am":
+        return ["09:00"]
+    if mode == "3x":
+        return ["09:00", "14:00", "19:00"]
+    if mode == "3h":
+        return ["09:00", "12:00", "15:00", "18:00", "21:00"]
+    parts = mode.strip().split(":")
+    if len(parts) == 2:
+        try:
+            h = int(parts[0])
+            m = int(parts[1])
+            if 0 <= h <= 23 and 0 <= m <= 59:
+                return [f"{h:02d}:{m:02d}"]
+        except Exception:
+            pass
+    return []
+
+def send_windows_toast(title, body):
+    try:
+        if winsound is not None:
+            winsound.MessageBeep(winsound.MB_ICONASTERISK)
+    except Exception:
+        pass
+    try:
+        safe_title = (title or "NoteVault").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        safe_body = (body or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        ps_script = (
+            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null;"
+            "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null;"
+            "$xml = New-Object Windows.Data.Xml.Dom.XmlDocument;"
+            f"$xml.LoadXml('<toast><visual><binding template=\"ToastText02\"><text id=\"1\">{safe_title}</text><text id=\"2\">{safe_body}</text></binding></visual></toast>');"
+            "$toast = [Windows.UI.Notifications.ToastNotification]::new($xml);"
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('NoteVault').Show($toast);"
+        )
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+        subprocess.Popen(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_script],
+            creationflags=creationflags,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        pass
+
+def check_due_reminders_once():
+    now = datetime.now()
+    today_str = now.strftime("%Y-%m-%d")
+    now_minutes = now.hour * 60 + now.minute
+    reminded = _load_reminded_slots()
+    changed = False
+
+    for note in load_all_notes():
+        if note.get("type") != "TASK":
+            continue
+        due_date = (note.get("dueDate") or "").strip()
+        notify_mode = (note.get("notifyMode") or "off").strip()
+        if due_date != today_str or not notify_mode or notify_mode == "off":
+            continue
+
+        tasks = note.get("tasks") or []
+        remaining = [t.get("text", "") for t in tasks if not t.get("done")]
+        if not remaining:
+            continue
+
+        for slot in _slots_for_mode(notify_mode):
+            sh, sm = map(int, slot.split(":"))
+            slot_minutes = sh * 60 + sm
+            # Fire if we are at or within 15 minutes after the scheduled time
+            if 0 <= (now_minutes - slot_minutes) <= 15:
+                key = f"{note.get('id')}|{due_date}|{slot}"
+                if key in reminded:
+                    continue
+                reminded.add(key)
+                changed = True
+                title = f"{note.get('title') or 'Task List'} ({len(remaining)} left)"
+                preview = " • ".join(remaining[:4])
+                if len(preview) > 120:
+                    preview = preview[:117] + "..."
+                send_windows_toast(title, preview or "Tap to open checklist")
+                with _alerts_lock:
+                    _pending_alerts.append({
+                        "noteId": note.get("id"),
+                        "title": title,
+                        "message": preview or "Task list due now",
+                        "slot": slot,
+                    })
+
+    if changed:
+        _save_reminded_slots(reminded)
+
+def start_reminder_worker():
+    global _reminder_worker_started
+    if _reminder_worker_started:
+        return
+    _reminder_worker_started = True
+
+    def _loop():
+        while True:
+            try:
+                check_due_reminders_once()
+            except Exception:
+                pass
+            time.sleep(20)
+
+    t = threading.Thread(target=_loop, daemon=True)
+    t.start()
+
 class NoteVaultHandler(BaseHTTPRequestHandler):
     def _send_json(self, data, code=200):
         body = json.dumps(data).encode("utf-8")
@@ -91,6 +233,13 @@ class NoteVaultHandler(BaseHTTPRequestHandler):
         if path == "/api/notes":
             notes = load_all_notes()
             self._send_json(notes)
+            return
+
+        if path == "/api/alerts":
+            with _alerts_lock:
+                alerts = list(_pending_alerts)
+                _pending_alerts.clear()
+            self._send_json(alerts)
             return
 
         if path == "/SpaceGrotesk-Regular.ttf":
@@ -248,6 +397,7 @@ class NoteVaultHandler(BaseHTTPRequestHandler):
         return
 
 def run_server():
+    start_reminder_worker()
     server = HTTPServer(("0.0.0.0", PORT), NoteVaultHandler)
     print("=" * 60)
     print("           NOTEVAULT PC COMPANION & WI-FI SYNC SERVER")
