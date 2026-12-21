@@ -19,7 +19,7 @@ PORT = 5050
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 NOTES_DIR = os.path.join(os.path.expanduser("~"), "NoteVault")
-REMINDER_STATE_FILE = os.path.join(NOTES_DIR, ".pc_reminders_state.json")
+REMINDER_STATE_FILE = os.path.join(os.path.expanduser("~"), ".notevault_pc_reminders.json")
 
 os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(NOTES_DIR, exist_ok=True)
@@ -45,12 +45,13 @@ def load_all_notes():
     if not os.path.exists(NOTES_DIR):
         return notes
     for fname in os.listdir(NOTES_DIR):
-        if fname.endswith(".json"):
+        if fname.endswith(".json") and not fname.startswith("."):
             fpath = os.path.join(NOTES_DIR, fname)
             try:
                 with open(fpath, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                    notes.append(data)
+                    if isinstance(data, dict) and data.get("id"):
+                        notes.append(data)
             except Exception:
                 pass
     notes.sort(key=lambda x: x.get("updatedAt", 0), reverse=True)
